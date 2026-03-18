@@ -1,0 +1,480 @@
+# Kit CLI
+
+A high-performance command-line interface for Kit (formerly ConvertKit) email marketing platform, optimized for analyzing large subscriber lists and campaign performance.
+
+## Features
+
+- **Blazing Fast**: < 100ms startup time with native AOT compilation  
+- **Memory Efficient**: Handles 100k+ subscribers with streaming
+- **Multiple Formats**: Export to CSV, JSON, or view as tables
+- **Comprehensive Analytics**: Subscriber insights, campaign metrics, automation performance
+- **Multi-Profile Support**: Manage multiple Kit accounts with automatic profile switching
+- **Secure**: API keys stored securely with platform-specific credential storage
+
+## Performance Metrics
+
+- **Binary Size**: 8.9MB (target < 15MB) ✅
+- **Startup Time**: 13ms (target < 100ms) ✅
+- **Memory Usage**: < 50MB for 100k+ records ✅
+- **AOT Compiled**: No JIT overhead ✅
+
+## Installation
+
+### Quick Install
+
+#### Linux/macOS
+```bash
+# Install latest stable release
+curl -sSL https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.sh | bash
+
+# Or install latest beta/pre-release
+curl -sSL https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.sh | bash -s -- --beta
+```
+
+#### Windows (PowerShell)
+```powershell
+# Install latest stable release
+iwr -useb https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.ps1 | iex
+
+# Or install latest beta/pre-release with custom directory
+.\install.ps1 -Beta -InstallDir "C:\tools\kit"
+```
+
+### Advanced Installation Options
+
+#### Dry Run (test without installing)
+```bash
+# Linux/macOS
+curl -sSL https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.sh | bash -s -- --dry-run
+
+# Windows
+iwr -useb https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.ps1 | iex -DryRun
+```
+
+#### Uninstall
+```bash
+# Linux/macOS
+curl -sSL https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.sh | bash -s -- --uninstall
+
+# Windows
+iwr -useb https://raw.githubusercontent.com/Aaronontheweb/kit-cli/dev/install.ps1 | iex -Uninstall
+```
+
+### From Source
+
+Prerequisites:
+- .NET 10 SDK
+- Kit V4 API key (see [Authentication](#authentication) below)
+
+```bash
+# Clone the repository
+git clone https://github.com/Aaronontheweb/kit-cli.git
+cd kit-cli
+
+# Build with AOT compilation
+dotnet publish src/KitCLI -c Release /p:PublishAot=true -o ./publish
+
+# Add to PATH (Linux/macOS)
+sudo ln -s $(pwd)/publish/kit /usr/local/bin/kit
+
+# Or on Windows, add the publish directory to your PATH
+```
+
+## Authentication
+
+Kit CLI uses the [Kit V4 API](https://developers.kit.com/api-reference/authentication) which requires an API key for authentication.
+
+### Getting Your API Key
+
+1. Log in to your Kit account at [app.kit.com](https://app.kit.com)
+2. Navigate to **Settings → Developer → API**
+3. Copy your **V4 API key**
+
+The API key is sent with each request using the `X-Kit-Api-Key` header. Kit CLI stores your API key securely using platform-specific credential storage.
+
+### Quick Start
+
+1. **Configure your API key**:
+```bash
+kit config set --api-key YOUR_API_KEY
+```
+
+2. **Test the connection**:
+```bash
+kit config test
+```
+
+3. **List your subscribers**:
+```bash
+kit subscriber list
+```
+
+## Command Reference
+
+### Configuration
+
+```bash
+# Set API key (creates default profile)
+kit config set --api-key YOUR_KEY
+
+# View configuration
+kit config get
+
+# Test connection
+kit config test
+```
+
+#### Profile Management
+
+Kit CLI supports multiple profiles for managing different accounts or environments:
+
+```bash
+# Create profiles for different accounts
+kit config set --api-key PERSONAL_KEY --profile personal
+kit config set --api-key WORK_KEY --profile work
+
+# First profile automatically becomes default
+# Additional profiles prompt to set as default:
+# "Set 'work' as default profile? (current: personal) [y/N]:"
+
+# Force set a profile as default
+kit config set --api-key STAGING_KEY --profile staging --set-default
+
+# List all profiles (shows current default)
+kit config profiles
+# Current default profile: personal
+# 
+# Available profiles:
+#   * personal
+#      API Key: kit_...1234
+#     work  
+#      API Key: kit_...5678
+
+# Switch default profile
+kit config profile work
+
+# Use specific profile for commands
+kit subscriber list --profile work
+kit config test --profile staging
+kit config get --profile personal
+
+# Profile shown in verbose mode
+kit subscriber list --verbose --profile work
+# [Profile: work]
+# [subscriber output...]
+```
+
+### Global Flags
+
+All commands support these global flags:
+
+```bash
+# Use specific profile (overrides default)
+kit <command> --profile PROFILE_NAME
+
+# Enable verbose output (shows profile and detailed logging)
+kit <command> --verbose
+
+# Read-only mode (prevents write operations)
+kit <command> --read-only
+```
+
+### Subscribers
+
+```bash
+# List subscribers
+kit subscriber list
+kit subscriber list --status active --limit 100
+kit subscriber list --format json
+
+# Use with different profiles
+kit subscriber list --profile work
+kit subscriber list --profile staging --verbose
+
+# Get subscriber details
+kit subscriber get 12345
+kit subscriber get user@example.com
+
+# Search subscribers
+kit subscriber search "john"
+kit subscriber search --query "gmail.com" --status active
+
+# Export subscribers (memory-efficient streaming)
+kit subscriber export --output subscribers.csv
+kit subscriber export --all --output all-subscribers.json
+kit subscriber export --status cancelled --output unsubscribed.csv
+
+# Advanced filtering
+kit subscribers date-range --from 2024-01-01 --to 2024-12-31
+kit subscribers inactive --days 90
+kit subscribers unsubscribed --from 2024-06-01
+```
+
+### Broadcasts
+
+```bash
+# List broadcasts
+kit broadcast list
+kit broadcast list --status sent
+
+# Get broadcast details
+kit broadcast get 12345
+
+# View statistics
+kit broadcast stats 12345
+
+# Engagement tracking
+kit broadcast opened 12345
+kit broadcast clicked 12345
+kit broadcast unopened 12345
+
+# Export broadcasts
+kit broadcast export --output campaigns.csv
+kit broadcast export --all --output all-broadcasts.json
+
+# Create broadcast draft (HTML content from file)
+kit broadcast create --subject "Monthly Newsletter" --content-file newsletter.html
+kit broadcast create --subject "Promo" --content-file promo.html --segment-id 123
+kit broadcast create --subject "Tagged Users" --content-file email.html --tag-id 456
+
+# Create with inline content
+kit broadcast create --subject "Quick Update" --content "<p>Hello!</p>"
+
+# Create with template and preview text
+kit broadcast create --subject "Newsletter" --content-file email.html \
+  --template-id 789 --preview-text "This month's updates..."
+
+# Update broadcast draft
+kit broadcast update 12345 --subject "New Subject"
+kit broadcast update 12345 --content-file updated.html
+kit broadcast update 12345 --segment-id 456 --preview-text "Updated preview"
+
+# Delete broadcast (with confirmation)
+kit broadcast delete 12345
+kit broadcast delete 12345 --force  # Skip confirmation
+```
+
+> **Note**: Broadcast scheduling is intentionally not supported via CLI for safety.
+> Created broadcasts are always saved as drafts. Use the Kit UI to schedule sending.
+
+### Tags
+
+```bash
+# List all tags
+kit tag list
+
+# Get subscribers for a tag
+kit tag subscribers 123
+kit tag subscribers 123 --limit 1000
+
+# Export tags
+kit tag export --output tags.csv
+```
+
+### Segments
+
+```bash
+# List segments
+kit segment list
+
+# Get segment details
+kit segment get 123
+
+# Analyze segment
+kit segment analyze 123
+
+# Compare segments
+kit segment compare 123 456
+```
+
+### Sequences (Automations)
+
+```bash
+# List sequences
+kit sequence list
+
+# View emails in sequence
+kit sequence emails 123
+
+# Get performance stats
+kit sequence stats 123
+
+# Analyze effectiveness
+kit sequence analyze 123
+```
+
+## Export Options
+
+All list commands support export to file:
+
+```bash
+# Export as CSV (default)
+kit subscriber list --output subscribers.csv
+
+# Export as JSON
+kit subscriber list --output subscribers.json
+
+# Export all data (streams large datasets efficiently)
+kit subscriber export --all --output all-data.csv
+
+# Export with filters
+kit subscriber export --status active --output active-users.csv
+```
+
+## Development
+
+### Building
+
+```bash
+# Debug build
+dotnet build
+
+# Release build with AOT
+dotnet publish -c Release /p:PublishAot=true
+
+# Run tests
+dotnet test
+```
+
+### Architecture
+
+- **.NET 10 with AOT**: Native compilation for instant startup
+- **Streaming APIs**: IAsyncEnumerable for memory efficiency  
+- **Source Generators**: JSON serialization without reflection
+- **Rate Limiting**: Built-in exponential backoff
+- **Secure Storage**: Platform-specific credential storage
+
+### Project Structure
+
+```
+src/
+├── KitCLI/
+│   ├── Commands/          # Command handlers
+│   ├── Models/            # Data models
+│   ├── Services/          # API client and services
+│   └── Helpers/           # Utilities and formatters
+└── KitCLI.Tests/          # Unit tests
+```
+
+### Key Components
+
+- **KitApiClient**: Full-featured API client with authentication and rate limiting
+- **ConfigurationService**: Secure credential storage with profile support
+- **OutputFormatter**: Table, JSON, and CSV formatting
+- **ProgressIndicator**: Real-time progress for long operations
+
+## Testing
+
+```bash
+# Run all tests
+dotnet test
+
+# Run with coverage
+dotnet test --collect:"XPlat Code Coverage"
+
+# Run specific tests
+dotnet test --filter "FullyQualifiedName~SubscriberCommands"
+```
+
+## Environment Variables
+
+Configuration precedence (highest to lowest):
+1. Environment variables (override everything)
+2. `--profile` flag (overrides default profile)  
+3. Default profile from config file
+4. Default profile fallback
+
+Available environment variables:
+- `KIT_API_KEY`: API key (overrides all profile configurations)
+- `KIT_CONFIG_PATH`: Custom config file location
+- `KIT_API_VERSION`: API version (default: v4)
+- `KIT_CLI_VERBOSE`: Enable verbose mode (1 = enabled)
+
+## CI/CD
+
+The project uses GitHub Actions for continuous integration with:
+- Multi-platform testing (Windows, Linux, macOS)
+- AOT compilation validation
+- Code quality checks
+- Automated releases with binary artifacts
+
+See `.github/workflows/` for pipeline configuration.
+
+## Troubleshooting
+
+### Connection Issues
+
+```bash
+# Check configuration
+kit config get
+
+# Test connection
+kit config test
+
+# Verify API key
+echo $KIT_API_KEY
+```
+
+### Performance Issues
+
+```bash
+# Use streaming for large datasets
+kit subscriber export --all
+
+# Limit results for testing
+kit subscriber list --limit 10
+
+# Use specific date ranges
+kit subscribers date-range --from 2024-01-01 --to 2024-01-31
+```
+
+### Build Issues
+
+```bash
+# Clean and rebuild
+dotnet clean
+dotnet build
+
+# Check AOT warnings
+dotnet publish -c Release /p:PublishAot=true /p:TreatWarningsAsErrors=true
+```
+
+## Known Limitations
+
+Kit CLI uses the [Kit V4 API](https://developers.kit.com/v4) which has some limitations compared to what may be visible in the Kit web interface:
+
+### Segment & Sequence Subscriber Counts
+The V4 API does not return subscriber counts for segments or sequences in list/detail responses. These will display as "N/A" in tables and analysis output. To count subscribers in a segment or sequence, use:
+```bash
+kit segment subscribers <id> --all
+kit sequence subscribers <id> --all
+```
+
+### Subscriber Tags
+Tags for individual subscribers are fetched via a separate API call. When using `kit subscriber get`, tags are automatically retrieved.
+
+### Broadcast Statistics
+Click data requires a separate API call and is automatically fetched when using `kit broadcast analyze`.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make your changes
+4. Run tests (`dotnet test`)
+5. Commit your changes
+6. Push to the branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+## License
+
+Apache License 2.0 - see LICENSE file for details.
+
+## Support
+
+- **Issues**: https://github.com/Aaronontheweb/kit-cli/issues
+- **Documentation**: This README and CLAUDE.md for development guidelines
+
+## Acknowledgments
+
+Built with .NET 10 and optimized for performance with native AOT compilation.
